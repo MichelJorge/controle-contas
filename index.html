@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Minhas Contas Mensais</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Supabase JS SDK v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+
+  <div class="max-w-5xl mx-auto px-4 py-8">
+    <!-- Cabeçalho e Seletor de Mês -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8 border-b border-slate-800 pb-6">
+      <div>
+        <h1 class="text-2xl font-bold text-white">Controle de Contas</h1>
+        <p class="text-sm text-slate-400">Gestão mensal sincronizada com Supabase</p>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <label for="filtroMes" class="text-sm font-medium text-slate-300">Mês:</label>
+        <input
+          type="month"
+          id="filtroMes"
+          class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+        />
+      </div>
+    </header>
+
+    <!-- Cards de Resumo (espelhando os blocos da planilha) -->
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <span class="text-xs uppercase tracking-wider text-slate-400">Bloco Principal</span>
+        <p id="totalPrincipal" class="text-2xl font-bold text-emerald-400 mt-1">R$ 0,00</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <span class="text-xs uppercase tracking-wider text-slate-400">Recorrentes / Secundário</span>
+        <p id="totalSecundario" class="text-2xl font-bold text-sky-400 mt-1">R$ 0,00</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <span class="text-xs uppercase tracking-wider text-slate-400">Total Geral do Mês</span>
+        <p id="totalGeral" class="text-2xl font-bold text-white mt-1">R$ 0,00</p>
+      </div>
+    </section>
+
+    <!-- Formulário CRUD (Criar / Editar) -->
+    <section class="bg-slate-900 border border-slate-800 rounded-xl p-6 mb-8">
+      <h2 id="formTitulo" class="text-lg font-semibold mb-4 text-white">Adicionar Nova Conta</h2>
+
+      <form id="contaForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
+        <input type="hidden" id="contaId" />
+
+        <div class="lg:col-span-2">
+          <label class="block text-xs text-slate-400 mb-1">Descrição *</label>
+          <input
+            type="text"
+            id="descricao"
+            required
+            placeholder="Ex: Nubank, Aluguel, Vivo..."
+            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Valor (R$) *</label>
+          <input
+            type="number"
+            id="valor"
+            step="0.01"
+            required
+            placeholder="0.00"
+            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Grupo</label>
+          <select
+            id="grupo"
+            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+          >
+            <option value="principal">Principal</option>
+            <option value="secundario">Secundário / Recorrente</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Status</label>
+          <select
+            id="status"
+            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+          >
+            <option value="pendente">Pendente</option>
+            <option value="pago">Pago</option>
+            <option value="cancelar">Cancelar</option>
+          </select>
+        </div>
+
+        <div class="flex items-end gap-2">
+          <button
+            type="submit"
+            id="btnSalvar"
+            class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-medium py-2 px-4 rounded-lg text-sm transition cursor-pointer"
+          >
+            Salvar
+          </button>
+          <button
+            type="button"
+            id="btnCancelarEdicao"
+            onclick="resetarFormulario()"
+            class="hidden bg-slate-700 hover:bg-slate-600 text-white py-2 px-3 rounded-lg text-sm transition cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="sm:col-span-2 lg:col-span-6">
+          <label class="block text-xs text-slate-400 mb-1">Observação / Lembrete (opcional)</label>
+          <input
+            type="text"
+            id="observacao"
+            placeholder="Ex: Vencimento dia 12/08, RENAVAM, cancelar assinatura..."
+            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+          />
+        </div>
+      </form>
+    </section>
+
+    <!-- Tabela de Listagem -->
+    <section class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-800 bg-slate-950/60 text-xs uppercase text-slate-400">
+              <th class="py-3.5 px-4">Conta</th>
+              <th class="py-3.5 px-4">Grupo</th>
+              <th class="py-3.5 px-4">Status</th>
+              <th class="py-3.5 px-4">Observação</th>
+              <th class="py-3.5 px-4 text-right">Valor</th>
+              <th class="py-3.5 px-4 text-right">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="listaContas" class="divide-y divide-slate-800 text-sm">
+            <tr>
+              <td colspan="6" class="py-8 text-center text-slate-500">Carregando contas...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. CONFIGURAÇÃO DO SUPABASE (SUBSTITUA PELAS SUAS CHAVES)
+    // =========================================================
+    const SUPABASE_URL = 'https://plhiwthebsmdvuzrovbx.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_nQ9_62R4ma8JUfmW3EWddw_3yKfXauv';
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // Elementos DOM
+    const filtroMes = document.getElementById('filtroMes');
+    const contaForm = document.getElementById('contaForm');
+    const listaContas = document.getElementById('listaContas');
+
+    // Define o mês atual como padrão (YYYY-MM)
+    const hoje = new Date();
+    const mesAtual = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`;
+    filtroMes.value = mesAtual;
+
+    // Formata moeda BRL
+    function formatarMoeda(valor) {
+      return Number(valor || 0).toLocaleString('pt-BR', {
+        style: 'currency',
+        currency: 'BRL'
+      });
+    }
+
+    // Badge visual de status
+    function renderBadgeStatus(status) {
+      const estilos = {
+        pago: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+        pendente: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+        cancelar: 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+      };
+      const labels = {
+        pago: 'Pago',
+        pendente: 'Pendente',
+        cancelar: 'Cancelar'
+      };
+      return `<span class="px-2.5 py-0.5 rounded-full text-xs font-medium border ${estilos[status] || estilos.pendente}">
+        ${labels[status] || status}
+      </span>`;
+    }
+
+    // =========================================================
+    // 2. READ: BUSCAR CONTAS DO MÊS SELECIONADO
+    // =========================================================
+    async function carregarContas() {
+      const mesSelecionado = filtroMes.value;
+      listaContas.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-500">Carregando...</td></tr>`;
+
+      const { data, error } = await db
+        .from('contas')
+        .select('*')
+        .eq('competencia', mesSelecionado)
+        .order('created_at', { ascending: true });
+
+      if (error) {
+        console.error(error);
+        listaContas.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-rose-400">Erro ao carregar: ${error.message}</td></tr>`;
+        return;
+      }
+
+      atualizarTotais(data);
+
+      if (!data || data.length === 0) {
+        listaContas.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-500">Nenhuma conta lançada para ${mesSelecionado}.</td></tr>`;
+        return;
+      }
+
+      listaContas.innerHTML = data.map(conta => `
+        <tr class="hover:bg-slate-800/40 transition">
+          <td class="py-3.5 px-4 font-medium text-white">${conta.descricao}</td>
+          <td class="py-3.5 px-4 text-slate-400 capitalize">${conta.grupo}</td>
+          <td class="py-3.5 px-4">${renderBadgeStatus(conta.status)}</td>
+          <td class="py-3.5 px-4 text-slate-400 text-xs">${conta.observacao || '-'}</td>
+          <td class="py-3.5 px-4 text-right font-semibold text-white">${formatarMoeda(conta.valor)}</td>
+          <td class="py-3.5 px-4 text-right space-x-2">
+            <button onclick='prepararEdicao(${JSON.stringify(conta)})' class="text-sky-400 hover:text-sky-300 text-xs font-medium cursor-pointer">
+              Editar
+            </button>
+            <button onclick="excluirConta('${conta.id}')" class="text-rose-400 hover:text-rose-300 text-xs font-medium cursor-pointer">
+              Excluir
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function atualizarTotais(contas) {
+      let principal = 0;
+      let secundario = 0;
+
+      (contas || []).forEach(c => {
+        const v = Number(c.valor || 0);
+        if (c.grupo === 'secundario') secundario += v;
+        else principal += v;
+      });
+
+      document.getElementById('totalPrincipal').textContent = formatarMoeda(principal);
+      document.getElementById('totalSecundario').textContent = formatarMoeda(secundario);
+      document.getElementById('totalGeral').textContent = formatarMoeda(principal + secundario);
+    }
+
+    // =========================================================
+    // 3. CREATE & UPDATE: SALVAR CONTA
+    // =========================================================
+    contaForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const id = document.getElementById('contaId').value;
+      const payload = {
+        competencia: filtroMes.value,
+        descricao: document.getElementById('descricao').value.trim(),
+        valor: parseFloat(document.getElementById('valor').value),
+        grupo: document.getElementById('grupo').value,
+        status: document.getElementById('status').value,
+        observacao: document.getElementById('observacao').value.trim() || null
+      };
+
+      let error;
+      if (id) {
+        ({ error } = await db.from('contas').update(payload).eq('id', id));
+      } else {
+        ({ error } = await db.from('contas').insert([payload]));
+      }
+
+      if (error) {
+        alert('Erro ao salvar conta: ' + error.message);
+        return;
+      }
+
+      resetarFormulario();
+      carregarContas();
+    });
+
+    function prepararEdicao(conta) {
+      document.getElementById('contaId').value = conta.id;
+      document.getElementById('descricao').value = conta.descricao;
+      document.getElementById('valor').value = conta.valor;
+      document.getElementById('grupo').value = conta.grupo;
+      document.getElementById('status').value = conta.status;
+      document.getElementById('observacao').value = conta.observacao || '';
+
+      document.getElementById('formTitulo').textContent = 'Editar Conta';
+      document.getElementById('btnSalvar').textContent = 'Atualizar';
+      document.getElementById('btnCancelarEdicao').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function resetarFormulario() {
+      contaForm.reset();
+      document.getElementById('contaId').value = '';
+      document.getElementById('formTitulo').textContent = 'Adicionar Nova Conta';
+      document.getElementById('btnSalvar').textContent = 'Salvar';
+      document.getElementById('btnCancelarEdicao').classList.add('hidden');
+    }
+
+    // =========================================================
+    // 4. DELETE: EXCLUIR CONTA
+    // =========================================================
+    async function excluirConta(id) {
+      if (!confirm('Deseja realmente excluir esta conta?')) return;
+
+      const { error } = await db.from('contas').delete().eq('id', id);
+      if (error) {
+        alert('Erro ao excluir: ' + error.message);
+        return;
+      }
+      carregarContas();
+    }
+
+    // Atualiza ao trocar o mês
+    filtroMes.addEventListener('change', carregarContas);
+
+    // Inicializa
+    carregarContas();
+  </script>
+</body>
+</html>
