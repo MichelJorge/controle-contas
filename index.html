@@ -29,11 +29,11 @@
       </div>
     </header>
 
-    <!-- Cards de Resumo (espelhando os blocos da planilha) -->
-    <section class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+    <!-- Linha 1 de Cards: Grupos e Total Geral -->
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
       <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
         <span class="text-xs uppercase tracking-wider text-slate-400">Bloco Principal</span>
-        <p id="totalPrincipal" class="text-2xl font-bold text-emerald-400 mt-1">R$ 0,00</p>
+        <p id="totalPrincipal" class="text-2xl font-bold text-slate-200 mt-1">R$ 0,00</p>
       </div>
       <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
         <span class="text-xs uppercase tracking-wider text-slate-400">Recorrentes / Secundário</span>
@@ -42,6 +42,36 @@
       <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
         <span class="text-xs uppercase tracking-wider text-slate-400">Total Geral do Mês</span>
         <p id="totalGeral" class="text-2xl font-bold text-white mt-1">R$ 0,00</p>
+      </div>
+    </section>
+
+    <!-- Linha 2 de Cards: Controle Financeiro (Pago vs. Falta Pagar) -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
+      <div class="bg-emerald-950/30 border border-emerald-800/50 rounded-xl p-5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs uppercase tracking-wider text-emerald-400 font-semibold">Já Pago</span>
+          <span id="qtdPagas" class="text-xs text-emerald-400/80">0 contas</span>
+        </div>
+        <p id="totalPago" class="text-2xl font-bold text-emerald-400 mt-1">R$ 0,00</p>
+      </div>
+
+      <div class="bg-amber-950/30 border border-amber-800/50 rounded-xl p-5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs uppercase tracking-wider text-amber-400 font-semibold">Falta Pagar (Pendente)</span>
+          <span id="qtdPendentes" class="text-xs text-amber-400/80">0 contas</span>
+        </div>
+        <p id="totalFaltaPagar" class="text-2xl font-bold text-amber-400 mt-1">R$ 0,00</p>
+      </div>
+
+      <!-- Barra de Progresso de Pagamento do Mês -->
+      <div class="sm:col-span-2 bg-slate-900 border border-slate-800 rounded-xl px-5 py-3.5">
+        <div class="flex justify-between text-xs text-slate-400 mb-1.5">
+          <span>Progresso de quitação do mês</span>
+          <span id="percentualPago" class="font-semibold text-white">0%</span>
+        </div>
+        <div class="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
+          <div id="barraProgresso" class="bg-emerald-500 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
       </div>
     </section>
 
@@ -154,7 +184,7 @@
 
   <script>
     // =========================================================
-    // 1. CONFIGURAÇÃO DO SUPABASE (SUBSTITUA PELAS SUAS CHAVES)
+    // 1. CONFIGURAÇÃO DO SUPABASE
     // =========================================================
     const SUPABASE_URL = 'https://plhiwthebsmdvuzrovbx.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_nQ9_62R4ma8JUfmW3EWddw_3yKfXauv';
@@ -221,42 +251,75 @@
         return;
       }
 
-      listaContas.innerHTML = data.map(conta => `
-        <tr class="hover:bg-slate-800/40 transition">
-          <td class="py-3.5 px-4 font-medium text-white">${conta.descricao}</td>
-          <td class="py-3.5 px-4 text-slate-400 capitalize">${conta.grupo}</td>
-          <td class="py-3.5 px-4">${renderBadgeStatus(conta.status)}</td>
-          <td class="py-3.5 px-4 text-slate-400 text-xs">${conta.observacao || '-'}</td>
-          <td class="py-3.5 px-4 text-right font-semibold text-white">${formatarMoeda(conta.valor)}</td>
-          <td class="py-3.5 px-4 text-right space-x-2">
-            <button onclick='prepararEdicao(${JSON.stringify(conta)})' class="text-sky-400 hover:text-sky-300 text-xs font-medium cursor-pointer">
-              Editar
-            </button>
-            <button onclick="excluirConta('${conta.id}')" class="text-rose-400 hover:text-rose-300 text-xs font-medium cursor-pointer">
-              Excluir
-            </button>
-          </td>
-        </tr>
-      `).join('');
+      listaContas.innerHTML = data.map(conta => {
+        const estaPago = conta.status === 'pago';
+        const botaoStatus = estaPago
+          ? `<button onclick="alternarStatus('${conta.id}', 'pendente')" class="text-amber-400 hover:text-amber-300 text-xs font-medium cursor-pointer">Reabrir</button>`
+          : `<button onclick="alternarStatus('${conta.id}', 'pago')" class="text-emerald-400 hover:text-emerald-300 text-xs font-medium cursor-pointer">Pagar</button>`;
+
+        return `
+          <tr class="hover:bg-slate-800/40 transition ${estaPago ? 'opacity-75' : ''}">
+            <td class="py-3.5 px-4 font-medium ${estaPago ? 'line-through text-slate-400' : 'text-white'}">${conta.descricao}</td>
+            <td class="py-3.5 px-4 text-slate-400 capitalize">${conta.grupo}</td>
+            <td class="py-3.5 px-4">${renderBadgeStatus(conta.status)}</td>
+            <td class="py-3.5 px-4 text-slate-400 text-xs">${conta.observacao || '-'}</td>
+            <td class="py-3.5 px-4 text-right font-semibold text-white">${formatarMoeda(conta.valor)}</td>
+            <td class="py-3.5 px-4 text-right space-x-3">
+              ${botaoStatus}
+              <button onclick='prepararEdicao(${JSON.stringify(conta)})' class="text-sky-400 hover:text-sky-300 text-xs font-medium cursor-pointer">
+                Editar
+              </button>
+              <button onclick="excluirConta('${conta.id}')" class="text-rose-400 hover:text-rose-300 text-xs font-medium cursor-pointer">
+                Excluir
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
     }
 
     function atualizarTotais(contas) {
       let principal = 0;
       let secundario = 0;
+      let pago = 0;
+      let faltaPagar = 0;
+      let qtdPagas = 0;
+      let qtdPendentes = 0;
 
       (contas || []).forEach(c => {
         const v = Number(c.valor || 0);
+
         if (c.grupo === 'secundario') secundario += v;
         else principal += v;
+
+        if (c.status === 'pago') {
+          pago += v;
+          qtdPagas++;
+        } else if (c.status === 'pendente') {
+          faltaPagar += v;
+          qtdPendentes++;
+        }
       });
+
+      const totalAtivo = pago + faltaPagar;
+      const percentual = totalAtivo > 0 ? Math.round((pago / totalAtivo) * 100) : 0;
 
       document.getElementById('totalPrincipal').textContent = formatarMoeda(principal);
       document.getElementById('totalSecundario').textContent = formatarMoeda(secundario);
       document.getElementById('totalGeral').textContent = formatarMoeda(principal + secundario);
+
+      document.getElementById('totalPago').textContent = formatarMoeda(pago);
+      document.getElementById('qtdPagas').textContent = `${qtdPagas} ${qtdPagas === 1 ? 'conta' : 'contas'}`;
+
+      document.getElementById('totalFaltaPagar').textContent = formatarMoeda(faltaPagar);
+      document.getElementById('qtdPendentes').textContent = `${qtdPendentes} ${qtdPendentes === 1 ? 'conta' : 'contas'}`;
+
+      document.getElementById('percentualPago').textContent = `${percentual}%`;
+      document.getElementById('barraProgresso').style.width = `${percentual}%`;
     }
 
     // =========================================================
-    // 3. CREATE & UPDATE: SALVAR CONTA
+    // 3. CREATE & UPDATE: SALVAR CONTA E ALTERAR STATUS RÁPIDO
     // =========================================================
     contaForm.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -286,6 +349,15 @@
       resetarFormulario();
       carregarContas();
     });
+
+    async function alternarStatus(id, novoStatus) {
+      const { error } = await db.from('contas').update({ status: novoStatus }).eq('id', id);
+      if (error) {
+        alert('Erro ao atualizar status: ' + error.message);
+        return;
+      }
+      carregarContas();
+    }
 
     function prepararEdicao(conta) {
       document.getElementById('contaId').value = conta.id;
