@@ -6,110 +6,142 @@
   <title>Minhas Contas Mensais</title>
   <!-- Tailwind CSS via CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Configuração da Paleta 60-30-10 -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            // 60% Azul Marinho Noturno (Fundo principal e estruturas)
+            marinho: {
+              DEFAULT: '#0A1628',
+              card: '#11223D',
+              input: '#081120',
+              borda: '#1E3557',
+            },
+            // 30% Marfim Pérola (Tipografia principal e superfícies claras de contraste)
+            marfim: {
+              DEFAULT: '#F5F1E8',
+              suave: '#D6CFC2',
+              muted: '#9A9386',
+            },
+            // 10% Ouro Envelhecido (Destaques, botões primários, indicadores e bordas ativas)
+            ouro: {
+              DEFAULT: '#C5A059',
+              hover: '#D4B26A',
+              escuro: '#8E7037',
+            }
+          }
+        }
+      }
+    }
+  </script>
   <!-- Supabase JS SDK v2 -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+<body class="bg-marinho text-marfim min-h-screen font-sans selection:bg-ouro selection:text-marinho">
 
   <div class="max-w-5xl mx-auto px-4 py-8">
     <!-- Cabeçalho e Seletor de Mês -->
-    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8 border-b border-slate-800 pb-6">
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8 border-b border-marinho-borda pb-6">
       <div>
-        <h1 class="text-2xl font-bold text-white">Controle de Contas</h1>
-        <p class="text-sm text-slate-400">Gestão mensal sincronizada com Supabase</p>
+        <h1 class="text-2xl font-bold text-marfim tracking-tight">Controle de Contas</h1>
+        <p class="text-sm text-marfim-muted">Gestão mensal sincronizada com Supabase</p>
       </div>
 
       <div class="flex items-center gap-3">
-        <label for="filtroMes" class="text-sm font-medium text-slate-300">Mês:</label>
+        <label for="filtroMes" class="text-sm font-medium text-marfim-suave">Mês:</label>
         <input
           type="month"
           id="filtroMes"
-          class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+          class="bg-marinho-card border border-marinho-borda rounded-lg px-3 py-2 text-sm text-marfim focus:outline-none focus:border-ouro [color-scheme:dark]"
         />
       </div>
     </header>
 
     <!-- Linha 1 de Cards: Grupos e Total Geral -->
     <section class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
-        <span class="text-xs uppercase tracking-wider text-slate-400">Bloco Principal</span>
-        <p id="totalPrincipal" class="text-2xl font-bold text-slate-200 mt-1">R$ 0,00</p>
+      <div class="bg-marinho-card border border-marinho-borda rounded-xl p-5">
+        <span class="text-xs uppercase tracking-wider text-marfim-muted">Bloco Principal</span>
+        <p id="totalPrincipal" class="text-2xl font-bold text-marfim mt-1">R$ 0,00</p>
       </div>
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
-        <span class="text-xs uppercase tracking-wider text-slate-400">Recorrentes / Secundário</span>
-        <p id="totalSecundario" class="text-2xl font-bold text-sky-400 mt-1">R$ 0,00</p>
+      <div class="bg-marinho-card border border-marinho-borda rounded-xl p-5">
+        <span class="text-xs uppercase tracking-wider text-marfim-muted">Recorrentes / Secundário</span>
+        <p id="totalSecundario" class="text-2xl font-bold text-marfim-suave mt-1">R$ 0,00</p>
       </div>
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
-        <span class="text-xs uppercase tracking-wider text-slate-400">Total Geral do Mês</span>
-        <p id="totalGeral" class="text-2xl font-bold text-white mt-1">R$ 0,00</p>
+      <div class="bg-marinho-card border border-ouro/40 rounded-xl p-5 shadow-lg shadow-black/20">
+        <span class="text-xs uppercase tracking-wider text-ouro font-semibold">Total Geral do Mês</span>
+        <p id="totalGeral" class="text-2xl font-bold text-marfim mt-1">R$ 0,00</p>
       </div>
     </section>
 
     <!-- Linha 2 de Cards: Controle Financeiro (Pago vs. Falta Pagar) -->
     <section class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
-      <div class="bg-emerald-950/30 border border-emerald-800/50 rounded-xl p-5">
+      <!-- Card Já Pago (Superfície Marfim Pérola para compor os 30% com elegância) -->
+      <div class="bg-marfim text-marinho border border-marfim-suave rounded-xl p-5 shadow-md">
         <div class="flex items-center justify-between">
-          <span class="text-xs uppercase tracking-wider text-emerald-400 font-semibold">Já Pago</span>
-          <span id="qtdPagas" class="text-xs text-emerald-400/80">0 contas</span>
+          <span class="text-xs uppercase tracking-wider text-marinho/70 font-bold">Já Pago</span>
+          <span id="qtdPagas" class="text-xs font-medium text-marinho/70">0 contas</span>
         </div>
-        <p id="totalPago" class="text-2xl font-bold text-emerald-400 mt-1">R$ 0,00</p>
+        <p id="totalPago" class="text-2xl font-bold text-marinho mt-1">R$ 0,00</p>
       </div>
 
-      <div class="bg-amber-950/30 border border-amber-800/50 rounded-xl p-5">
+      <!-- Card Falta Pagar (Destaque em Ouro Envelhecido) -->
+      <div class="bg-marinho-card border border-ouro/50 rounded-xl p-5">
         <div class="flex items-center justify-between">
-          <span class="text-xs uppercase tracking-wider text-amber-400 font-semibold">Falta Pagar (Pendente)</span>
-          <span id="qtdPendentes" class="text-xs text-amber-400/80">0 contas</span>
+          <span class="text-xs uppercase tracking-wider text-ouro font-semibold">Falta Pagar (Pendente)</span>
+          <span id="qtdPendentes" class="text-xs text-marfim-muted">0 contas</span>
         </div>
-        <p id="totalFaltaPagar" class="text-2xl font-bold text-amber-400 mt-1">R$ 0,00</p>
+        <p id="totalFaltaPagar" class="text-2xl font-bold text-ouro mt-1">R$ 0,00</p>
       </div>
 
       <!-- Barra de Progresso de Pagamento do Mês -->
-      <div class="sm:col-span-2 bg-slate-900 border border-slate-800 rounded-xl px-5 py-3.5">
-        <div class="flex justify-between text-xs text-slate-400 mb-1.5">
+      <div class="sm:col-span-2 bg-marinho-card border border-marinho-borda rounded-xl px-5 py-3.5">
+        <div class="flex justify-between text-xs text-marfim-suave mb-1.5">
           <span>Progresso de quitação do mês</span>
-          <span id="percentualPago" class="font-semibold text-white">0%</span>
+          <span id="percentualPago" class="font-semibold text-ouro">0%</span>
         </div>
-        <div class="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
-          <div id="barraProgresso" class="bg-emerald-500 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+        <div class="w-full bg-marinho-input rounded-full h-2.5 overflow-hidden border border-marinho-borda">
+          <div id="barraProgresso" class="bg-ouro h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
         </div>
       </div>
     </section>
 
     <!-- Formulário CRUD (Criar / Editar) -->
-    <section class="bg-slate-900 border border-slate-800 rounded-xl p-6 mb-8">
-      <h2 id="formTitulo" class="text-lg font-semibold mb-4 text-white">Adicionar Nova Conta</h2>
+    <section class="bg-marinho-card border border-marinho-borda rounded-xl p-6 mb-8">
+      <h2 id="formTitulo" class="text-lg font-semibold mb-4 text-marfim">Adicionar Nova Conta</h2>
 
       <form id="contaForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
         <input type="hidden" id="contaId" />
 
         <div class="lg:col-span-2">
-          <label class="block text-xs text-slate-400 mb-1">Descrição *</label>
+          <label class="block text-xs text-marfim-suave mb-1">Descrição *</label>
           <input
             type="text"
             id="descricao"
             required
             placeholder="Ex: Nubank, Aluguel, Vivo..."
-            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+            class="w-full bg-marinho-input border border-marinho-borda rounded-lg px-3 py-2 text-sm text-marfim placeholder-marfim-muted/50 focus:outline-none focus:border-ouro"
           />
         </div>
 
         <div>
-          <label class="block text-xs text-slate-400 mb-1">Valor (R$) *</label>
+          <label class="block text-xs text-marfim-suave mb-1">Valor (R$) *</label>
           <input
             type="number"
             id="valor"
             step="0.01"
             required
             placeholder="0.00"
-            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+            class="w-full bg-marinho-input border border-marinho-borda rounded-lg px-3 py-2 text-sm text-marfim placeholder-marfim-muted/50 focus:outline-none focus:border-ouro"
           />
         </div>
 
         <div>
-          <label class="block text-xs text-slate-400 mb-1">Grupo</label>
+          <label class="block text-xs text-marfim-suave mb-1">Grupo</label>
           <select
             id="grupo"
-            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+            class="w-full bg-marinho-input border border-marinho-borda rounded-lg px-3 py-2 text-sm text-marfim focus:outline-none focus:border-ouro"
           >
             <option value="principal">Principal</option>
             <option value="secundario">Secundário / Recorrente</option>
@@ -117,10 +149,10 @@
         </div>
 
         <div>
-          <label class="block text-xs text-slate-400 mb-1">Status</label>
+          <label class="block text-xs text-marfim-suave mb-1">Status</label>
           <select
             id="status"
-            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+            class="w-full bg-marinho-input border border-marinho-borda rounded-lg px-3 py-2 text-sm text-marfim focus:outline-none focus:border-ouro"
           >
             <option value="pendente">Pendente</option>
             <option value="pago">Pago</option>
@@ -132,7 +164,7 @@
           <button
             type="submit"
             id="btnSalvar"
-            class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-medium py-2 px-4 rounded-lg text-sm transition cursor-pointer"
+            class="w-full bg-ouro hover:bg-ouro-hover text-marinho font-semibold py-2 px-4 rounded-lg text-sm transition cursor-pointer shadow-sm"
           >
             Salvar
           </button>
@@ -140,30 +172,30 @@
             type="button"
             id="btnCancelarEdicao"
             onclick="resetarFormulario()"
-            class="hidden bg-slate-700 hover:bg-slate-600 text-white py-2 px-3 rounded-lg text-sm transition cursor-pointer"
+            class="hidden bg-marinho-borda hover:bg-marfim-muted/30 text-marfim py-2 px-3 rounded-lg text-sm transition cursor-pointer"
           >
             ✕
           </button>
         </div>
 
         <div class="sm:col-span-2 lg:col-span-6">
-          <label class="block text-xs text-slate-400 mb-1">Observação / Lembrete (opcional)</label>
+          <label class="block text-xs text-marfim-suave mb-1">Observação / Lembrete (opcional)</label>
           <input
             type="text"
             id="observacao"
             placeholder="Ex: Vencimento dia 12/08, RENAVAM, cancelar assinatura..."
-            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+            class="w-full bg-marinho-input border border-marinho-borda rounded-lg px-3 py-2 text-sm text-marfim placeholder-marfim-muted/50 focus:outline-none focus:border-ouro"
           />
         </div>
       </form>
     </section>
 
     <!-- Tabela de Listagem -->
-    <section class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+    <section class="bg-marinho-card border border-marinho-borda rounded-xl overflow-hidden">
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse">
           <thead>
-            <tr class="border-b border-slate-800 bg-slate-950/60 text-xs uppercase text-slate-400">
+            <tr class="border-b border-marinho-borda bg-marinho-input/80 text-xs uppercase tracking-wider text-marfim-suave">
               <th class="py-3.5 px-4">Conta</th>
               <th class="py-3.5 px-4">Grupo</th>
               <th class="py-3.5 px-4">Status</th>
@@ -172,9 +204,9 @@
               <th class="py-3.5 px-4 text-right">Ações</th>
             </tr>
           </thead>
-          <tbody id="listaContas" class="divide-y divide-slate-800 text-sm">
+          <tbody id="listaContas" class="divide-y divide-marinho-borda text-sm">
             <tr>
-              <td colspan="6" class="py-8 text-center text-slate-500">Carregando contas...</td>
+              <td colspan="6" class="py-8 text-center text-marfim-muted">Carregando contas...</td>
             </tr>
           </tbody>
         </table>
@@ -208,12 +240,12 @@
       });
     }
 
-    // Badge visual de status
+    // Badge visual de status adaptada à paleta 60-30-10
     function renderBadgeStatus(status) {
       const estilos = {
-        pago: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-        pendente: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
-        cancelar: 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+        pago: 'bg-marfim text-marinho border-marfim-suave font-semibold',
+        pendente: 'bg-ouro/15 text-ouro border-ouro/40',
+        cancelar: 'bg-marinho-input text-marfim-muted border-marinho-borda line-through'
       };
       const labels = {
         pago: 'Pago',
@@ -230,7 +262,7 @@
     // =========================================================
     async function carregarContas() {
       const mesSelecionado = filtroMes.value;
-      listaContas.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-500">Carregando...</td></tr>`;
+      listaContas.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-marfim-muted">Carregando...</td></tr>`;
 
       const { data, error } = await db
         .from('contas')
@@ -240,36 +272,36 @@
 
       if (error) {
         console.error(error);
-        listaContas.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-rose-400">Erro ao carregar: ${error.message}</td></tr>`;
+        listaContas.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-ouro">Erro ao carregar: ${error.message}</td></tr>`;
         return;
       }
 
       atualizarTotais(data);
 
       if (!data || data.length === 0) {
-        listaContas.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-500">Nenhuma conta lançada para ${mesSelecionado}.</td></tr>`;
+        listaContas.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-marfim-muted">Nenhuma conta lançada para ${mesSelecionado}.</td></tr>`;
         return;
       }
 
       listaContas.innerHTML = data.map(conta => {
         const estaPago = conta.status === 'pago';
         const botaoStatus = estaPago
-          ? `<button onclick="alternarStatus('${conta.id}', 'pendente')" class="text-amber-400 hover:text-amber-300 text-xs font-medium cursor-pointer">Reabrir</button>`
-          : `<button onclick="alternarStatus('${conta.id}', 'pago')" class="text-emerald-400 hover:text-emerald-300 text-xs font-medium cursor-pointer">Pagar</button>`;
+          ? `<button onclick="alternarStatus('${conta.id}', 'pendente')" class="text-marfim-muted hover:text-marfim text-xs font-medium cursor-pointer transition">Reabrir</button>`
+          : `<button onclick="alternarStatus('${conta.id}', 'pago')" class="text-ouro hover:text-ouro-hover text-xs font-semibold cursor-pointer transition">Pagar</button>`;
 
         return `
-          <tr class="hover:bg-slate-800/40 transition ${estaPago ? 'opacity-75' : ''}">
-            <td class="py-3.5 px-4 font-medium ${estaPago ? 'line-through text-slate-400' : 'text-white'}">${conta.descricao}</td>
-            <td class="py-3.5 px-4 text-slate-400 capitalize">${conta.grupo}</td>
+          <tr class="hover:bg-marinho-input/50 transition ${estaPago ? 'opacity-70' : ''}">
+            <td class="py-3.5 px-4 font-medium ${estaPago ? 'line-through text-marfim-muted' : 'text-marfim'}">${conta.descricao}</td>
+            <td class="py-3.5 px-4 text-marfim-suave capitalize">${conta.grupo}</td>
             <td class="py-3.5 px-4">${renderBadgeStatus(conta.status)}</td>
-            <td class="py-3.5 px-4 text-slate-400 text-xs">${conta.observacao || '-'}</td>
-            <td class="py-3.5 px-4 text-right font-semibold text-white">${formatarMoeda(conta.valor)}</td>
+            <td class="py-3.5 px-4 text-marfim-muted text-xs">${conta.observacao || '-'}</td>
+            <td class="py-3.5 px-4 text-right font-semibold text-marfim">${formatarMoeda(conta.valor)}</td>
             <td class="py-3.5 px-4 text-right space-x-3">
               ${botaoStatus}
-              <button onclick='prepararEdicao(${JSON.stringify(conta)})' class="text-sky-400 hover:text-sky-300 text-xs font-medium cursor-pointer">
+              <button onclick='prepararEdicao(${JSON.stringify(conta)})' class="text-marfim-suave hover:text-marfim text-xs font-medium cursor-pointer transition">
                 Editar
               </button>
-              <button onclick="excluirConta('${conta.id}')" class="text-rose-400 hover:text-rose-300 text-xs font-medium cursor-pointer">
+              <button onclick="excluirConta('${conta.id}')" class="text-marfim-muted hover:text-ouro text-xs font-medium cursor-pointer transition">
                 Excluir
               </button>
             </td>
