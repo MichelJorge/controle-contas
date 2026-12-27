@@ -1,83 +1,495 @@
-#!/usr/bin/env python3
-"""Uso: python3 aplicar_tema.py index.html  (cria index.html.bak; só muda classes e tokens)"""
-import re, sys, shutil
-
-CDN = '<script src="https://cdn.tailwindcss.com"></script>'
-NOMES = ['nevoa','superficie','borda','tinta','tinta-suave','petroleo','petroleo-escuro','coral','coral-escuro']
-TEMA = CDN + '''
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Minhas Contas Mensais</title>
+  <script src="https://cdn.tailwindcss.com"></script>
   <style>
+    /* Paleta 60-30-10 */
     :root {
-      --nevoa: 238 242 243;       /* #EEF2F3  60% */
-      --superficie: 250 252 252;  /* #FAFCFC */
-      --borda: 203 215 218;       /* #CBD7DA */
-      --tinta: 18 38 43;          /* #12262B */
-      --tinta-suave: 74 95 102;   /* #4A5F66 */
-      --petroleo: 15 76 92;       /* #0F4C5C  30% */
-      --petroleo-escuro: 10 56 68;/* #0A3844 */
-      --coral: 255 122 102;       /* #FF7A66  10% */
-      --coral-escuro: 168 50 31;  /* #A8321F */
+      --nevoa: 238 242 243;        /* #EEF2F3  60% */
+      --superficie: 250 252 252;   /* #FAFCFC */
+      --borda: 203 215 218;        /* #CBD7DA */
+      --tinta: 18 38 43;           /* #12262B */
+      --tinta-suave: 74 95 102;    /* #4A5F66 */
+      --petroleo: 15 76 92;        /* #0F4C5C  30% */
+      --petroleo-escuro: 10 56 68; /* #0A3844 */
+      --coral: 255 122 102;        /* #FF7A66  10% */
+      --coral-escuro: 168 50 31;   /* #A8321F */
     }
   </style>
   <script>
     tailwind.config = { theme: { extend: { colors: Object.fromEntries(
-      %s.map(n => [n, `rgb(var(--${n}) / <alpha-value>)`])
+      ['nevoa','superficie','borda','tinta','tinta-suave','petroleo','petroleo-escuro','coral','coral-escuro']
+        .map(n => [n, `rgb(var(--${n}) / <alpha-value>)`])
     ) } } };
-  </script>''' % NOMES
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-nevoa text-tinta min-h-screen font-sans">
 
-# Trocas específicas (aplicadas antes das gerais)
-FIXAS = [
- (CDN, TEMA),
- ('<body class="bg-slate-950 text-slate-100', '<body class="bg-nevoa text-tinta'),
- ('gap-4 mb-8 border-b border-slate-800 pb-6', 'gap-4 mb-8 bg-petroleo rounded-xl p-6'),
- ('<h1 class="text-2xl font-bold text-white">', '<h1 class="text-2xl font-bold text-white">'),
- ('<p class="text-sm text-slate-400">Gestão', '<p class="text-sm text-nevoa">Gestão'),
- ('class="text-sm font-medium text-slate-300"', 'class="text-sm font-medium text-nevoa"'),
- ('bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500',
-  'bg-superficie border border-borda rounded-lg px-3 py-2 text-sm text-tinta focus:outline-none focus:ring-2 focus:ring-coral'),
- ('bg-sky-700 hover:bg-sky-600 text-white', 'bg-coral hover:brightness-95 text-tinta'),
- ('bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white', 'bg-coral hover:brightness-95 disabled:opacity-50 text-tinta'),
- ('bg-emerald-600 hover:bg-emerald-500 text-white', 'bg-petroleo hover:bg-petroleo-escuro text-white'),
- ('bg-slate-700 hover:bg-slate-600 text-white', 'bg-borda hover:brightness-95 text-tinta'),
- ('border-b border-slate-800 bg-slate-950/60 text-xs uppercase text-slate-400', 'bg-petroleo text-xs uppercase text-white'),
- ('bg-emerald-500/15 text-emerald-400 border-emerald-500/30', 'bg-petroleo/10 text-petroleo border-petroleo/30'),
- ('bg-amber-500/15 text-amber-400 border-amber-500/30', 'bg-coral/20 text-coral-escuro border-coral'),
- ('bg-rose-500/15 text-rose-400 border-rose-500/30', 'bg-nevoa text-tinta-suave border-borda line-through'),
-]
-GERAIS = {
- 'bg-slate-950/60':'bg-nevoa', 'bg-slate-800/40':'bg-nevoa', 'bg-slate-950':'bg-superficie', 'bg-slate-900':'bg-superficie',
- 'border-slate-800':'border-borda', 'border-slate-700':'border-borda', 'divide-slate-800':'divide-borda',
- 'text-white':'text-tinta', 'text-slate-200':'text-tinta', 'text-slate-300':'text-tinta-suave',
- 'text-slate-400':'text-tinta-suave', 'text-slate-500':'text-tinta-suave',
- 'text-emerald-400':'text-petroleo', 'text-sky-400':'text-petroleo', 'text-sky-300':'text-petroleo-escuro',
- 'text-rose-400':'text-coral-escuro', 'text-rose-300':'text-tinta', 'border-sky-800':'border-petroleo',
- 'border-emerald-500':'border-petroleo', 'border-sky-500':'border-petroleo', 'accent-sky-500':'accent-petroleo',
-}
+  <div class="max-w-5xl mx-auto px-4 py-8">
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8 bg-petroleo rounded-xl p-6">
+      <div>
+        <h1 class="text-2xl font-bold text-white">Controle de Contas</h1>
+        <p class="text-sm text-nevoa">Gestão mensal sincronizada com Supabase</p>
+      </div>
 
-arq = sys.argv[1]
-html = open(arq, encoding='utf-8').read()
-if '--petroleo:' in html:
-    sys.exit('Tema já aplicado; nada foi alterado.')
-guardados = []
-def guardar(txt):
-    guardados.append(txt)
-    return f'\x00{len(guardados)-1}\x00'
+      <div class="flex flex-wrap items-center gap-3">
+        <label for="filtroMes" class="text-sm font-medium text-nevoa">Mês:</label>
+        <input type="month" id="filtroMes"
+          class="bg-superficie border border-borda rounded-lg px-3 py-2 text-sm text-tinta focus:outline-none focus:ring-2 focus:ring-coral" />
+        <button type="button" id="btnAbrirImportar" onclick="abrirImportacao()"
+          class="bg-coral hover:brightness-95 text-tinta font-medium py-2 px-4 rounded-lg text-sm transition cursor-pointer">
+          Importar contas
+        </button>
+      </div>
+    </header>
 
-for antigo, novo in FIXAS:
-    if antigo not in html:
-        print('Aviso: trecho não encontrado:', antigo[:60])
-    html = html.replace(antigo, guardar(novo))
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+      <div class="bg-superficie border border-borda rounded-xl p-5">
+        <span class="text-xs uppercase tracking-wider text-tinta-suave">Bloco Principal</span>
+        <p id="totalPrincipal" class="text-2xl font-bold text-petroleo mt-1">R$ 0,00</p>
+      </div>
+      <div class="bg-superficie border border-borda rounded-xl p-5">
+        <span class="text-xs uppercase tracking-wider text-tinta-suave">Recorrentes / Secundário</span>
+        <p id="totalSecundario" class="text-2xl font-bold text-petroleo mt-1">R$ 0,00</p>
+      </div>
+      <div class="bg-petroleo rounded-xl p-5">
+        <span class="text-xs uppercase tracking-wider text-nevoa">Total Geral do Mês</span>
+        <p id="totalGeral" class="text-2xl font-bold text-white mt-1">R$ 0,00</p>
+      </div>
+    </section>
 
-# Card "Total Geral" em Verde Petróleo
-html, n = re.subn(
-    r'<div class="[^"]*">(\s*<span class=")[^"]*(">Total Geral.*?<p id="totalGeral" class=")[^"]*"',
-    lambda m: guardar('<div class="bg-petroleo rounded-xl p-5">' + m[1] + 'text-xs uppercase tracking-wider text-nevoa'
-                      + m[2] + 'text-2xl font-bold text-white mt-1"'), html, flags=re.S)
-if not n: print('Aviso: card Total Geral não encontrado')
+    <!-- Painel de importação -->
+    <section id="painelImportar" class="hidden bg-superficie border border-petroleo rounded-xl p-6 mb-8">
+      <div class="flex items-start justify-between gap-4 mb-4">
+        <div>
+          <h2 class="text-lg font-semibold text-tinta">Importar contas de outro mês</h2>
+          <p class="text-sm text-tinta-suave">
+            Importa para <strong id="destinoLabel" class="text-tinta"></strong>.
+            Edite nome e valor antes de importar; o status começa como Pendente.
+          </p>
+        </div>
+        <button type="button" onclick="fecharImportacao()" aria-label="Fechar importação"
+          class="bg-borda hover:brightness-95 text-tinta py-1.5 px-3 rounded-lg text-sm transition cursor-pointer">✕</button>
+      </div>
 
-for antigo, novo in GERAIS.items():
-    html = re.sub(re.escape(antigo) + r'(?![\w/])', novo, html)
-html = re.sub('\x00(\\d+)\x00', lambda m: guardados[int(m[1])], html)
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+        <div>
+          <label for="mesOrigem" class="block text-xs text-tinta-suave mb-1">Importar do mês</label>
+          <input type="month" id="mesOrigem"
+            class="w-full bg-superficie border border-borda rounded-lg px-3 py-2 text-sm text-tinta focus:outline-none focus:border-petroleo" />
+        </div>
+        <div>
+          <label for="repetirMeses" class="block text-xs text-tinta-suave mb-1">Repetir também nos próximos (meses)</label>
+          <input type="number" id="repetirMeses" min="0" max="11" value="0"
+            class="w-full bg-superficie border border-borda rounded-lg px-3 py-2 text-sm text-tinta focus:outline-none focus:border-petroleo" />
+        </div>
+      </div>
 
-shutil.copy(arq, arq + '.bak')
-open(arq, 'w', encoding='utf-8').write(html)
-print('Tema aplicado. Original salvo em', arq + '.bak')
+      <label class="flex items-center gap-2 text-sm text-tinta-suave mb-2 cursor-pointer">
+        <input type="checkbox" id="marcarTodas" checked class="accent-petroleo" />
+        Marcar todas
+      </label>
+
+      <div id="listaImportar" class="space-y-2 mb-4"></div>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <button type="button" id="btnImportar" onclick="importarContas()"
+          class="bg-coral hover:brightness-95 disabled:opacity-50 text-tinta font-medium py-2 px-4 rounded-lg text-sm transition cursor-pointer">
+          Importar selecionadas
+        </button>
+        <p id="msgImportar" class="text-sm text-tinta-suave" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <!-- Formulário -->
+    <section class="bg-superficie border border-borda rounded-xl p-6 mb-8">
+      <h2 id="formTitulo" class="text-lg font-semibold mb-4 text-tinta">Adicionar Nova Conta</h2>
+
+      <form id="contaForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
+        <input type="hidden" id="contaId" />
+
+        <div class="lg:col-span-2">
+          <label for="descricao" class="block text-xs text-tinta-suave mb-1">Descrição *</label>
+          <input type="text" id="descricao" required placeholder="Ex: Nubank, Aluguel, Vivo..."
+            class="w-full bg-superficie border border-borda rounded-lg px-3 py-2 text-sm text-tinta focus:outline-none focus:border-petroleo" />
+        </div>
+
+        <div>
+          <label for="valor" class="block text-xs text-tinta-suave mb-1">Valor (R$) *</label>
+          <input type="number" id="valor" step="0.01" required placeholder="0.00"
+            class="w-full bg-superficie border border-borda rounded-lg px-3 py-2 text-sm text-tinta focus:outline-none focus:border-petroleo" />
+        </div>
+
+        <div>
+          <label for="grupo" class="block text-xs text-tinta-suave mb-1">Grupo</label>
+          <select id="grupo"
+            class="w-full bg-superficie border border-borda rounded-lg px-3 py-2 text-sm text-tinta focus:outline-none focus:border-petroleo">
+            <option value="principal">Principal</option>
+            <option value="secundario">Secundário / Recorrente</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="status" class="block text-xs text-tinta-suave mb-1">Status</label>
+          <select id="status"
+            class="w-full bg-superficie border border-borda rounded-lg px-3 py-2 text-sm text-tinta focus:outline-none focus:border-petroleo">
+            <option value="pendente">Pendente</option>
+            <option value="pago">Pago</option>
+            <option value="cancelar">Cancelar</option>
+          </select>
+        </div>
+
+        <div class="flex items-end gap-2">
+          <button type="submit" id="btnSalvar"
+            class="w-full bg-petroleo hover:bg-petroleo-escuro text-white font-medium py-2 px-4 rounded-lg text-sm transition cursor-pointer">
+            Salvar
+          </button>
+          <button type="button" id="btnCancelarEdicao" onclick="resetarFormulario()" aria-label="Cancelar edição"
+            class="hidden bg-borda hover:brightness-95 text-tinta py-2 px-3 rounded-lg text-sm transition cursor-pointer">✕</button>
+        </div>
+
+        <div class="sm:col-span-2 lg:col-span-6">
+          <label for="observacao" class="block text-xs text-tinta-suave mb-1">Observação / Lembrete (opcional)</label>
+          <input type="text" id="observacao" placeholder="Ex: Vencimento dia 12/08, RENAVAM, cancelar assinatura..."
+            class="w-full bg-superficie border border-borda rounded-lg px-3 py-2 text-sm text-tinta focus:outline-none focus:border-petroleo" />
+        </div>
+      </form>
+    </section>
+
+    <!-- Tabela -->
+    <section class="bg-superficie border border-borda rounded-xl overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-petroleo text-xs uppercase text-white">
+              <th class="py-3.5 px-4">Conta</th>
+              <th class="py-3.5 px-4">Grupo</th>
+              <th class="py-3.5 px-4">Status</th>
+              <th class="py-3.5 px-4">Observação</th>
+              <th class="py-3.5 px-4 text-right">Valor</th>
+              <th class="py-3.5 px-4 text-right">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="listaContas" class="divide-y divide-borda text-sm">
+            <tr><td colspan="6" class="py-8 text-center text-tinta-suave">Carregando contas...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. CONFIGURAÇÃO DO SUPABASE
+    // =========================================================
+    const SUPABASE_URL = 'https://plhiwthebsmdvuzrovbx.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_nQ9_62R4ma8JUfmW3EWddw_3yKfXauv';
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const filtroMes = document.getElementById('filtroMes');
+    const contaForm = document.getElementById('contaForm');
+    const listaContas = document.getElementById('listaContas');
+    let contasDoMes = [];
+
+    // ---------- Utilitários ----------
+    function somarMeses(ym, n) {
+      const [a, m] = ym.split('-').map(Number);
+      const d = new Date(a, m - 1 + n, 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function nomeDoMes(ym) {
+      const [a, m] = ym.split('-').map(Number);
+      return new Date(a, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    }
+
+    // Evita que texto digitado vire HTML na página
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => (
+        { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+      ));
+    }
+
+    function formatarMoeda(valor) {
+      return Number(valor || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function renderBadgeStatus(status) {
+      const estilos = {
+        pago: 'bg-petroleo/10 text-petroleo border-petroleo/30',
+        pendente: 'bg-coral/20 text-coral-escuro border-coral',
+        cancelar: 'bg-nevoa text-tinta-suave border-borda line-through'
+      };
+      const labels = { pago: 'Pago', pendente: 'Pendente', cancelar: 'Cancelar' };
+      return `<span class="px-2.5 py-0.5 rounded-full text-xs font-medium border ${estilos[status] || estilos.pendente}">
+        ${labels[status] || esc(status)}
+      </span>`;
+    }
+
+    const hoje = new Date();
+    filtroMes.value = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`;
+
+    // =========================================================
+    // 2. READ
+    // =========================================================
+    async function carregarContas() {
+      const mesSelecionado = filtroMes.value;
+      listaContas.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-tinta-suave">Carregando...</td></tr>`;
+
+      const { data, error } = await db
+        .from('contas')
+        .select('*')
+        .eq('competencia', mesSelecionado)
+        .order('created_at', { ascending: true });
+
+      if (error) {
+        console.error(error);
+        listaContas.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-coral-escuro">Erro ao carregar: ${esc(error.message)}</td></tr>`;
+        return;
+      }
+
+      contasDoMes = data || [];
+      atualizarTotais(contasDoMes);
+
+      if (contasDoMes.length === 0) {
+        listaContas.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-tinta-suave">Nenhuma conta lançada para ${esc(nomeDoMes(mesSelecionado))}. Use "Importar contas" para trazer de outro mês.</td></tr>`;
+        return;
+      }
+
+      listaContas.innerHTML = contasDoMes.map(conta => `
+        <tr class="hover:bg-nevoa transition">
+          <td class="py-3.5 px-4 font-medium text-tinta">${esc(conta.descricao)}</td>
+          <td class="py-3.5 px-4 text-tinta-suave capitalize">${esc(conta.grupo)}</td>
+          <td class="py-3.5 px-4">${renderBadgeStatus(conta.status)}</td>
+          <td class="py-3.5 px-4 text-tinta-suave text-xs">${esc(conta.observacao) || '-'}</td>
+          <td class="py-3.5 px-4 text-right font-semibold text-tinta">${formatarMoeda(conta.valor)}</td>
+          <td class="py-3.5 px-4 text-right space-x-2">
+            <button onclick="prepararEdicao('${esc(conta.id)}')" class="text-petroleo hover:text-petroleo-escuro text-xs font-medium cursor-pointer">Editar</button>
+            <button onclick="excluirConta('${esc(conta.id)}')" class="text-coral-escuro hover:text-tinta text-xs font-medium cursor-pointer">Excluir</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function atualizarTotais(contas) {
+      let principal = 0, secundario = 0;
+      (contas || []).forEach(c => {
+        const v = Number(c.valor || 0);
+        if (c.grupo === 'secundario') secundario += v;
+        else principal += v;
+      });
+      document.getElementById('totalPrincipal').textContent = formatarMoeda(principal);
+      document.getElementById('totalSecundario').textContent = formatarMoeda(secundario);
+      document.getElementById('totalGeral').textContent = formatarMoeda(principal + secundario);
+    }
+
+    // =========================================================
+    // 3. CREATE & UPDATE
+    // =========================================================
+    contaForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const id = document.getElementById('contaId').value;
+      const payload = {
+        competencia: filtroMes.value,
+        descricao: document.getElementById('descricao').value.trim(),
+        valor: parseFloat(document.getElementById('valor').value),
+        grupo: document.getElementById('grupo').value,
+        status: document.getElementById('status').value,
+        observacao: document.getElementById('observacao').value.trim() || null
+      };
+
+      let error;
+      if (id) {
+        ({ error } = await db.from('contas').update(payload).eq('id', id));
+      } else {
+        ({ error } = await db.from('contas').insert([payload]));
+      }
+
+      if (error) {
+        alert('Erro ao salvar conta: ' + error.message);
+        return;
+      }
+
+      resetarFormulario();
+      carregarContas();
+    });
+
+    function prepararEdicao(id) {
+      const conta = contasDoMes.find(c => String(c.id) === String(id));
+      if (!conta) return;
+
+      document.getElementById('contaId').value = conta.id;
+      document.getElementById('descricao').value = conta.descricao;
+      document.getElementById('valor').value = conta.valor;
+      document.getElementById('grupo').value = conta.grupo;
+      document.getElementById('status').value = conta.status;
+      document.getElementById('observacao').value = conta.observacao || '';
+
+      document.getElementById('formTitulo').textContent = 'Editar Conta';
+      document.getElementById('btnSalvar').textContent = 'Atualizar';
+      document.getElementById('btnCancelarEdicao').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function resetarFormulario() {
+      contaForm.reset();
+      document.getElementById('contaId').value = '';
+      document.getElementById('formTitulo').textContent = 'Adicionar Nova Conta';
+      document.getElementById('btnSalvar').textContent = 'Salvar';
+      document.getElementById('btnCancelarEdicao').classList.add('hidden');
+    }
+
+    // =========================================================
+    // 4. DELETE
+    // =========================================================
+    async function excluirConta(id) {
+      if (!confirm('Deseja realmente excluir esta conta?')) return;
+      const { error } = await db.from('contas').delete().eq('id', id);
+      if (error) {
+        alert('Erro ao excluir: ' + error.message);
+        return;
+      }
+      carregarContas();
+    }
+
+    // =========================================================
+    // 5. IMPORTAR CONTAS DE OUTRO MÊS
+    // =========================================================
+    const painelImportar = document.getElementById('painelImportar');
+    const mesOrigem = document.getElementById('mesOrigem');
+    const listaImportar = document.getElementById('listaImportar');
+    const msgImportar = document.getElementById('msgImportar');
+
+    function abrirImportacao() {
+      mesOrigem.value = somarMeses(filtroMes.value, -1);
+      document.getElementById('repetirMeses').value = 0;
+      atualizarDestinoLabel();
+      painelImportar.classList.remove('hidden');
+      painelImportar.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      carregarOrigem();
+    }
+
+    function fecharImportacao() {
+      painelImportar.classList.add('hidden');
+      msgImportar.textContent = '';
+    }
+
+    function atualizarDestinoLabel() {
+      document.getElementById('destinoLabel').textContent = nomeDoMes(filtroMes.value);
+    }
+
+    async function carregarOrigem() {
+      msgImportar.textContent = '';
+      listaImportar.innerHTML = `<p class="text-sm text-tinta-suave">Carregando...</p>`;
+
+      const { data, error } = await db
+        .from('contas')
+        .select('descricao, valor, grupo')
+        .eq('competencia', mesOrigem.value)
+        .order('created_at', { ascending: true });
+
+      if (error) {
+        listaImportar.innerHTML = `<p class="text-sm text-coral-escuro">Erro ao carregar: ${esc(error.message)}</p>`;
+        return;
+      }
+
+      if (!data || data.length === 0) {
+        listaImportar.innerHTML = `<p class="text-sm text-tinta-suave">Nenhuma conta encontrada em ${esc(nomeDoMes(mesOrigem.value))}.</p>`;
+        return;
+      }
+
+      const campo = 'bg-superficie border border-borda rounded-lg px-3 py-2 text-sm text-tinta focus:outline-none focus:border-petroleo';
+      listaImportar.innerHTML = data.map(c => `
+        <div data-linha class="flex flex-wrap items-center gap-2 bg-nevoa border border-borda rounded-lg p-2">
+          <input type="checkbox" class="chk accent-petroleo mx-1" checked aria-label="Importar ${esc(c.descricao)}" />
+          <input type="text" class="desc ${campo} flex-1 min-w-[10rem]" value="${esc(c.descricao)}" aria-label="Descrição" />
+          <input type="number" step="0.01" class="val ${campo} w-32" value="${esc(c.valor)}" aria-label="Valor" />
+          <select class="grp ${campo}" aria-label="Grupo">
+            <option value="principal" ${c.grupo !== 'secundario' ? 'selected' : ''}>Principal</option>
+            <option value="secundario" ${c.grupo === 'secundario' ? 'selected' : ''}>Secundário</option>
+          </select>
+        </div>
+      `).join('');
+      document.getElementById('marcarTodas').checked = true;
+    }
+
+    async function importarContas() {
+      const destino = filtroMes.value;
+      const repetir = Math.max(0, Math.min(11, parseInt(document.getElementById('repetirMeses').value, 10) || 0));
+
+      const selecionadas = [...listaImportar.querySelectorAll('[data-linha]')]
+        .filter(l => l.querySelector('.chk').checked)
+        .map(l => ({
+          descricao: l.querySelector('.desc').value.trim(),
+          valor: parseFloat(l.querySelector('.val').value),
+          grupo: l.querySelector('.grp').value
+        }))
+        .filter(c => c.descricao && !isNaN(c.valor));
+
+      if (selecionadas.length === 0) {
+        msgImportar.textContent = 'Selecione ao menos uma conta com nome e valor.';
+        return;
+      }
+
+      const btn = document.getElementById('btnImportar');
+      btn.disabled = true;
+      msgImportar.textContent = 'Importando...';
+
+      const meses = Array.from({ length: repetir + 1 }, (_, i) => somarMeses(destino, i));
+
+      // Ignora contas que já existem no mês de destino com o mesmo nome
+      const { data: existentes, error: erroBusca } = await db
+        .from('contas')
+        .select('competencia, descricao')
+        .in('competencia', meses);
+
+      if (erroBusca) {
+        msgImportar.textContent = 'Erro ao verificar contas existentes: ' + erroBusca.message;
+        btn.disabled = false;
+        return;
+      }
+
+      const jaExiste = new Set((existentes || []).map(c => `${c.competencia}|${c.descricao.trim().toLowerCase()}`));
+      const novas = [];
+      let ignoradas = 0;
+
+      meses.forEach(m => selecionadas.forEach(c => {
+        if (jaExiste.has(`${m}|${c.descricao.toLowerCase()}`)) { ignoradas++; return; }
+        novas.push({ competencia: m, descricao: c.descricao, valor: c.valor, grupo: c.grupo, status: 'pendente', observacao: null });
+      }));
+
+      if (novas.length > 0) {
+        const { error } = await db.from('contas').insert(novas);
+        if (error) {
+          msgImportar.textContent = 'Erro ao importar: ' + error.message;
+          btn.disabled = false;
+          return;
+        }
+      }
+
+      msgImportar.textContent =
+        `${novas.length} conta(s) importada(s) em ${meses.length} mês(es)` +
+        (ignoradas ? `; ${ignoradas} já existiam e foram ignoradas.` : '.');
+      btn.disabled = false;
+      carregarContas();
+    }
+
+    mesOrigem.addEventListener('change', carregarOrigem);
+    document.getElementById('marcarTodas').addEventListener('change', (e) => {
+      listaImportar.querySelectorAll('.chk').forEach(c => { c.checked = e.target.checked; });
+    });
+
+    filtroMes.addEventListener('change', () => {
+      atualizarDestinoLabel();
+      carregarContas();
+    });
+
+    carregarContas();
+  </script>
+</body>
+</html>
