@@ -166,11 +166,35 @@
         <table class="w-full text-left border-collapse">
           <thead>
             <tr class="bg-petroleo text-xs uppercase text-white">
-              <th class="py-3.5 px-4">Conta</th>
-              <th class="py-3.5 px-4">Grupo</th>
-              <th class="py-3.5 px-4">Status</th>
+              <th class="py-3.5 px-4" aria-sort="none">
+                <button type="button" data-sort="descricao" onclick="alternarOrdenacao('descricao')"
+                  class="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wide hover:text-nevoa cursor-pointer focus:outline-none focus:underline">
+                  <span>Conta</span>
+                  <span data-sort-icon="descricao" class="text-[10px] opacity-75">⇅</span>
+                </button>
+              </th>
+              <th class="py-3.5 px-4" aria-sort="none">
+                <button type="button" data-sort="grupo" onclick="alternarOrdenacao('grupo')"
+                  class="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wide hover:text-nevoa cursor-pointer focus:outline-none focus:underline">
+                  <span>Grupo</span>
+                  <span data-sort-icon="grupo" class="text-[10px] opacity-75">⇅</span>
+                </button>
+              </th>
+              <th class="py-3.5 px-4" aria-sort="none">
+                <button type="button" data-sort="status" onclick="alternarOrdenacao('status')"
+                  class="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wide hover:text-nevoa cursor-pointer focus:outline-none focus:underline">
+                  <span>Status</span>
+                  <span data-sort-icon="status" class="text-[10px] opacity-75">⇅</span>
+                </button>
+              </th>
               <th class="py-3.5 px-4">Observação</th>
-              <th class="py-3.5 px-4 text-right">Valor</th>
+              <th class="py-3.5 px-4 text-right" aria-sort="none">
+                <button type="button" data-sort="valor" onclick="alternarOrdenacao('valor')"
+                  class="inline-flex items-center justify-end gap-1.5 w-full font-semibold uppercase tracking-wide hover:text-nevoa cursor-pointer focus:outline-none focus:underline">
+                  <span>Valor</span>
+                  <span data-sort-icon="valor" class="text-[10px] opacity-75">⇅</span>
+                </button>
+              </th>
               <th class="py-3.5 px-4 text-right">Ações</th>
             </tr>
           </thead>
@@ -194,6 +218,7 @@
     const contaForm = document.getElementById('contaForm');
     const listaContas = document.getElementById('listaContas');
     let contasDoMes = [];
+    let ordenacao = { coluna: null, direcao: 'asc' };
 
     // ---------- Utilitários ----------
     function somarMeses(ym, n) {
@@ -237,8 +262,87 @@
     filtroMes.value = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`;
 
     // =========================================================
-    // 2. READ
+    // 2. ORDENAÇÃO & READ
     // =========================================================
+    function alternarOrdenacao(coluna) {
+      if (ordenacao.coluna === coluna) {
+        ordenacao.direcao = ordenacao.direcao === 'asc' ? 'desc' : 'asc';
+      } else {
+        ordenacao.coluna = coluna;
+        ordenacao.direcao = 'asc';
+      }
+      atualizarIndicadoresOrdenacao();
+      renderizarTabela();
+    }
+
+    function atualizarIndicadoresOrdenacao() {
+      const colunas = ['descricao', 'grupo', 'status', 'valor'];
+      colunas.forEach(col => {
+        const btn = document.querySelector(`[data-sort="${col}"]`);
+        const th = btn?.closest('th');
+        const icon = document.querySelector(`[data-sort-icon="${col}"]`);
+        if (!btn || !th || !icon) return;
+
+        if (ordenacao.coluna === col) {
+          const asc = ordenacao.direcao === 'asc';
+          th.setAttribute('aria-sort', asc ? 'ascending' : 'descending');
+          icon.textContent = asc ? '▲' : '▼';
+          icon.classList.remove('opacity-75');
+        } else {
+          th.setAttribute('aria-sort', 'none');
+          icon.textContent = '⇅';
+          icon.classList.add('opacity-75');
+        }
+      });
+    }
+
+    function ordenarContas(contas) {
+      const { coluna, direcao } = ordenacao;
+      if (!coluna) return [...contas];
+
+      const fator = direcao === 'asc' ? 1 : -1;
+      const pesoStatus = { pendente: 1, pago: 2, cancelar: 3 };
+
+      return [...contas].sort((a, b) => {
+        if (coluna === 'valor') {
+          return (Number(a.valor || 0) - Number(b.valor || 0)) * fator;
+        }
+        if (coluna === 'status') {
+          const pa = pesoStatus[a.status] ?? 99;
+          const pb = pesoStatus[b.status] ?? 99;
+          if (pa !== pb) return (pa - pb) * fator;
+          return String(a.status || '').localeCompare(String(b.status || ''), 'pt-BR') * fator;
+        }
+        const valA = coluna === 'grupo' ? formatarGrupo(a.grupo) : String(a.descricao || '');
+        const valB = coluna === 'grupo' ? formatarGrupo(b.grupo) : String(b.descricao || '');
+        return valA.localeCompare(valB, 'pt-BR', { sensitivity: 'base' }) * fator;
+      });
+    }
+
+    function renderizarTabela() {
+      const mesSelecionado = filtroMes.value;
+
+      if (contasDoMes.length === 0) {
+        listaContas.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-tinta-suave">Nenhuma conta lançada para ${esc(nomeDoMes(mesSelecionado))}. Use "Importar contas" para trazer de outro mês.</td></tr>`;
+        return;
+      }
+
+      const ordenadas = ordenarContas(contasDoMes);
+      listaContas.innerHTML = ordenadas.map(conta => `
+        <tr class="hover:bg-nevoa transition">
+          <td class="py-3.5 px-4 font-medium text-tinta">${esc(conta.descricao)}</td>
+          <td class="py-3.5 px-4 text-tinta-suave">${esc(formatarGrupo(conta.grupo))}</td>
+          <td class="py-3.5 px-4">${renderBadgeStatus(conta.status)}</td>
+          <td class="py-3.5 px-4 text-tinta-suave text-xs">${esc(conta.observacao) || '-'}</td>
+          <td class="py-3.5 px-4 text-right font-semibold text-tinta">${formatarMoeda(conta.valor)}</td>
+          <td class="py-3.5 px-4 text-right space-x-2">
+            <button onclick="prepararEdicao('${esc(conta.id)}')" class="text-petroleo hover:text-petroleo-escuro text-xs font-medium cursor-pointer">Editar</button>
+            <button onclick="excluirConta('${esc(conta.id)}')" class="text-coral-escuro hover:text-tinta text-xs font-medium cursor-pointer">Excluir</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
     async function carregarContas() {
       const mesSelecionado = filtroMes.value;
       listaContas.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-tinta-suave">Carregando...</td></tr>`;
@@ -257,25 +361,7 @@
 
       contasDoMes = data || [];
       atualizarTotais(contasDoMes);
-
-      if (contasDoMes.length === 0) {
-        listaContas.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-tinta-suave">Nenhuma conta lançada para ${esc(nomeDoMes(mesSelecionado))}. Use "Importar contas" para trazer de outro mês.</td></tr>`;
-        return;
-      }
-
-      listaContas.innerHTML = contasDoMes.map(conta => `
-        <tr class="hover:bg-nevoa transition">
-          <td class="py-3.5 px-4 font-medium text-tinta">${esc(conta.descricao)}</td>
-          <td class="py-3.5 px-4 text-tinta-suave">${esc(formatarGrupo(conta.grupo))}</td>
-          <td class="py-3.5 px-4">${renderBadgeStatus(conta.status)}</td>
-          <td class="py-3.5 px-4 text-tinta-suave text-xs">${esc(conta.observacao) || '-'}</td>
-          <td class="py-3.5 px-4 text-right font-semibold text-tinta">${formatarMoeda(conta.valor)}</td>
-          <td class="py-3.5 px-4 text-right space-x-2">
-            <button onclick="prepararEdicao('${esc(conta.id)}')" class="text-petroleo hover:text-petroleo-escuro text-xs font-medium cursor-pointer">Editar</button>
-            <button onclick="excluirConta('${esc(conta.id)}')" class="text-coral-escuro hover:text-tinta text-xs font-medium cursor-pointer">Excluir</button>
-          </td>
-        </tr>
-      `).join('');
+      renderizarTabela();
     }
 
     function atualizarTotais(contas) {
